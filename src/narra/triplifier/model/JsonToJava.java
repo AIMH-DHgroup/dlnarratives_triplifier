@@ -27,9 +27,12 @@ import narra.triplifier.resource.ActorWithRole;
 import narra.triplifier.resource.Concept;
 import narra.triplifier.resource.Other;
 import narra.triplifier.resource.Entity;
+import narra.triplifier.resource.WikidataReference;
+import narra.triplifier.resource.DigitalObject;
 import narra.triplifier.resource.Event;
 import narra.triplifier.resource.Fragment;
 import narra.triplifier.resource.Narrative;
+import narra.triplifier.resource.NarrativeSource;
 import narra.triplifier.resource.PhysicalObject;
 import narra.triplifier.resource.Place;
 import narra.triplifier.resource.Proposition;
@@ -66,7 +69,11 @@ public class JsonToJava {
 		        		
 		// Load JSON object from path and parse it
 		JsonParser parser = new JsonParser();
-		JsonObject json = parser.parse(new FileReader(filePath)).getAsJsonObject();
+		JsonObject json;
+		try (java.io.Reader reader = java.nio.file.Files.newBufferedReader(
+				java.nio.file.Paths.get(filePath), java.nio.charset.StandardCharsets.UTF_8)) {
+			json = parser.parse(reader).getAsJsonObject();
+		}
 		// Load events, entities, and relations from JSON object
 		JsonObject narra = json.get("narra").getAsJsonObject();
 		JsonObject resources = json.get("entities").getAsJsonObject();
@@ -80,6 +87,7 @@ public class JsonToJava {
 		narrative.setId(narrativeID);
 		narrative.setName(narra.get("name").getAsString());
 		narrative.setAuthor(narra.get("author").getAsString());
+		narrative.setNarrativeSources(readNarrativeSources(narra.get("narrativeSources"), log));
 		
 		
 		// For each event entry...
@@ -98,92 +106,35 @@ public class JsonToJava {
 			String latitude = "";
 			String longitude="";
 			String eventMedia="";
-			String eventVideo="";
 			String type="";
 			String polygon=""; // NICO ADD 
 			String id3DModel="";
 			String annotation3DModel="";
 			
 			
-			if (event.get("type") != null) {
-				type = escapeString(event.get("type").getAsString());
-			}
+			type = escapeString(optionalString(event, "type"));
 			
-			if (event.get("notes") != null) {
-				notes = escapeString(event.get("notes").getAsString());
-			}
-			if (event.get("description") != null) {
-				description = escapeString(event.get("description").getAsString());
-			}
+			notes = escapeString(optionalString(event, "notes"));
+			description = escapeString(optionalString(event, "description"));
 			ArrayList<String> digitalObjects = new ArrayList<String>();
 						
-			if (event.get("objurl") != null && event.get("objurl").isJsonArray()) {
-				JsonArray objurl = event.get("objurl").getAsJsonArray();
-				
-				// if is new digital object with {title,url}
-				if (!objurl.isJsonNull() && objurl.get(0).isJsonObject()) {
-					for (int i=0; i < objurl.size(); i++) {
-
-						digitalObjects.add(objurl.get(i).getAsJsonObject().get("url").getAsString());
-						//System.out.println(objurl.get(i).getAsJsonObject().get("url").getAsString());
-					}
-				// if is old digital object (list of only links)
-				} else {
-					for (int i=0; i < objurl.size(); i++) {
-						digitalObjects.add(objurl.get(i).getAsString());
-					}				
-				}
-				
-			}
+			ArrayList<DigitalObject> digitalObjectDetails = readDigitalObjects(event.get("objurl"), "");
+			for (DigitalObject object : digitalObjectDetails) digitalObjects.add(object.getUrl());
 			
-			if (event.get("latitud") != null) {
-				latitude = escapeString(event.get("latitud").getAsString());
-			}
-			if (event.get("longitud") != null) {
-				longitude = escapeString(event.get("longitud").getAsString());
-			}
-			if (event.get("eventMedia") != null) {
-				
-				//if image is a single string
-				if( event.get("eventMedia").isJsonPrimitive() && event.get("eventMedia").getAsJsonPrimitive().isString()) {
-					eventMedia = escapeString(event.get("eventMedia").getAsString());
-					
-				// if images are strings in array
-				} else if( event.get("eventMedia").isJsonArray()) {
-					JsonArray mediaArray = event.get("eventMedia").getAsJsonArray();
-				    
-					// get a string with all images comma separated (managed in OWLOntologyPopulator.java)
-				    for (int i = 0; i < mediaArray.size(); i++) {
-				        String mediaElement = mediaArray.get(i).getAsString(); 
-
-				        if (i > 0) {
-				            eventMedia += ","; 
-				        }
-
-				        eventMedia += mediaElement; 
-				    }
-					
-				}
-			}
-			// if there is a video, it overwrites eventMedia
-			if(event.get("eventVideo") != null){
-				eventVideo = escapeString(event.get("eventVideo").getAsString());
-				if(!eventVideo.isEmpty()) {
-					eventMedia = eventVideo;
-				}	
-			}
+			latitude = escapeString(optionalString(event, "latitud"));
+			longitude = escapeString(optionalString(event, "longitud"));
+			ArrayList<DigitalObject> mediaObjects = readDigitalObjects(event.get("eventMedia"), "image");
+			mediaObjects.addAll(readDigitalObjects(event.get("eventVideo"), "video"));
+			// Keep the legacy accessor for other populators, while preserving structured media here.
+			ArrayList<String> mediaUrls = new ArrayList<String>();
+			for (DigitalObject object : mediaObjects) mediaUrls.add(object.getUrl());
+			eventMedia = String.join(",", mediaUrls);
 	
 
-			if (event.get("polygon") != null) {
-				polygon = escapeString(event.get("polygon").getAsString());
-			}
+			polygon = escapeString(optionalString(event, "polygon"));
 
-			if(event.get("sketchfabid") != null) {
-				id3DModel = escapeString(event.get("sketchfabid").getAsString());
-			}
-			if(event.get("annotationNumber3DModel") != null) {
-				annotation3DModel = escapeString(event.get("annotationNumber3DModel").getAsString());
-			}
+			id3DModel = optionalString(event, "sketchfabid");
+			annotation3DModel = optionalString(event, "annotationNumber3DModel");
 
 						
 			// Create event instance
@@ -203,6 +154,9 @@ public class JsonToJava {
 			e.setPolygon(polygon); // NICO ADD 
 			e.setAnnotation3DModel(annotation3DModel);
 			e.setId3DModel(id3DModel);
+			e.setModelEntityId(optionalString(event, "3DmodelEntityId"));
+			e.setDigitalObjectDetails(digitalObjectDetails);
+			e.setMediaObjects(mediaObjects);
 			
 			e.setDigitalObjects(digitalObjects);
 
@@ -227,7 +181,8 @@ public class JsonToJava {
 			}
 
 			// Load propositions attached to event
-			JsonObject props = (JsonObject) event.get("props");
+			JsonObject props = event.has("props") && event.get("props").isJsonObject()
+					? event.getAsJsonObject("props") : new JsonObject();
 			Set<Map.Entry<String,JsonElement>> keys = props.entrySet();
 			ArrayList<Proposition> propositions = new ArrayList<Proposition>();
 			
@@ -237,7 +192,8 @@ public class JsonToJava {
 				Proposition p = new Proposition();
 				
 				JsonObject value = (JsonObject) k.getValue();
-				String propClass = escapeString(value.get("class").getAsString());
+				String propClass = Entity.normalizeType(optionalString(value, "class"));
+				p.setResourceType(propClass);
 				//System.out.println("TIPO: " + propClass);
 				
 				String resourceID = k.getKey();
@@ -272,24 +228,20 @@ public class JsonToJava {
 					log.debug("UNDESCRIBED ENTITY (null): " + value);
 				}
 				
-				if (value.has("notes")) {
-					String propNotes = escapeString(value.get("notes").getAsString());
+				if (value.has("notes") && !value.get("notes").isJsonNull()) {
+					String propNotes = escapeString(optionalString(value, "notes"));
 					p.setNotes(propNotes);
 				}
 								
-				if (wikiResources.get(resourceID) == null) {
+				if (Entity.isActorType(propClass) || wikiResources.get(resourceID) == null) {
 					
-					if (propClass.equals("person") || propClass.equals("organization")) {
+					if (Entity.isActorType(propClass)) {
 						ActorWithRole actorWithRole = new ActorWithRole(propClass);
-						String finalID = null;
-						if (value.get("role") == null || value.get("role").isJsonNull()) {
-							finalID = resourceID + "/participant";
-							actorWithRole.setID(finalID);
-						}
-						else {
-							finalID = resourceID + "/" + escapeString(value.get("role").getAsString());
-							actorWithRole.setID(finalID);
-						}
+						String role = optionalString(value, "role");
+						if (role.isEmpty()) role = "participant";
+						String finalID = resourceID + "/" + role.replace(" ", "_");
+						actorWithRole.setID(finalID);
+						actorWithRole.setRole(role);
 						actorWithRole.setURI(Vocabulary.base + "resource/" + finalID);
 						//actorWithRole.setURI("http://www.wikidata.org/entity/" + finalID);
 						actorWithRole.setPersonURI(Vocabulary.base + "resource/" + resourceID);
@@ -326,8 +278,8 @@ public class JsonToJava {
 						p.setResourceID(resourceID);
 					}
 					
-					else if (propClass.equals("object")) {
-						PhysicalObject object = new PhysicalObject();
+					else if (propClass.equals("object") || Entity.isTangibleHeritageType(propClass)) {
+						PhysicalObject object = new PhysicalObject(propClass);
 						object.setID(resourceID);
 						object.setName(resourceName);
 						object.setDescription(resourceDesc);
@@ -341,6 +293,7 @@ public class JsonToJava {
 						Work work = new Work();
 						work.setID(resourceID);
 						work.setTitle(resourceName);
+						work.setName(resourceName);
 						work.setDescription(resourceDesc);
 						//if (resourceID.startsWith("Q"))
 						//	work.setURI(Vocabulary.narr + "resource.html?" + k.getKey());
@@ -350,7 +303,8 @@ public class JsonToJava {
 						wikiResources.put(resourceID, work);
 						p.setResourceID(resourceID);
 					} 
-					else if (propClass.equals("other")) {
+					else {
+						p.setResourceType("other");
 						Other other = new Other();
 						other.setID(resourceID);
 						other.setName(resourceName);
@@ -367,6 +321,10 @@ public class JsonToJava {
 					p.setResourceID(resourceID);
 				}
 				
+				Entity parsedEntity = wikiResources.get(p.getResourceID());
+				if (parsedEntity != null && resources.has(resourceID) && resources.get(resourceID).isJsonObject()) {
+					readEntityMetadata(resources.getAsJsonObject(resourceID), parsedEntity, resources, log);
+				}
 				log.debug(String.join("\n", "", " - " + resourceID, " - " + propClass));
 				
 				JsonArray primary = new JsonArray();
@@ -434,6 +392,178 @@ public class JsonToJava {
 		
 		
 		return narrative;
+	}
+
+	private static void readEntityMetadata(JsonObject source, Entity entity, JsonObject catalogue, Logger log) {
+		// Replace lists when an entity is reused by multiple propositions; do not accumulate duplicates.
+		entity.setWikidataTypeIds(readWikidataTypeIds(source.get("type"), log, entity.getURI()));
+		entity.setPartsOfSite(readWikidataReferences(source.get("partsOfSite"), true, catalogue, log, "partsOfSite"));
+		entity.setInscriptionTexts(readInscriptionTexts(source.get("inscriptionText"), log));
+		entity.setInscriptionDedicatedTo(readWikidataReferences(source.get("inscriptionDedicatedTo"), false,
+				catalogue, log, "inscriptionDedicatedTo"));
+		entity.setInscriptionClients(readWikidataReferences(source.get("inscriptionClient"), true, catalogue, log, "inscriptionClient"));
+		// inscriptionWorkReference is intentionally not read or triplified.
+		String locatedIn = optionalString(source, "locatedIn");
+		if (!locatedIn.isEmpty()) {
+			if (locatedIn.matches("Q[0-9]+")) entity.setLocatedIn(locatedIn);
+			else log.warn("Invalid locatedIn QID for " + entity.getURI() + ": " + locatedIn);
+		}
+		JsonElement period = source.get("historicalPeriod");
+		if (period != null && !period.isJsonNull()) {
+			if (period.isJsonObject()) {
+				String qid = optionalString(period.getAsJsonObject(), "qid");
+				if (qid.matches("Q[0-9]+")) {
+					entity.setHistoricalPeriodQid(qid);
+					entity.setHistoricalPeriodLabel(optionalString(period.getAsJsonObject(), "label"));
+				} else log.warn("Invalid historicalPeriod.qid for " + entity.getURI() + ": " + qid);
+			} else log.warn("historicalPeriod must be an object for " + entity.getURI());
+		}
+		JsonElement span = source.get("timeSpan");
+		entity.setExistenceStart(null);
+		entity.setExistenceEnd(null);
+		if (span == null || span.isJsonNull()) return;
+		if (span.isJsonPrimitive() && span.getAsJsonPrimitive().isString()) {
+			// A standalone string describes only the beginning; do not guess a range from slashes.
+			entity.setExistenceStart(span.getAsString());
+		} else if (span.isJsonObject()) {
+			entity.setExistenceStart(timeSpanEndpoint(span.getAsJsonObject(), "start"));
+			entity.setExistenceEnd(timeSpanEndpoint(span.getAsJsonObject(), "end"));
+		} else log.warn("timeSpan must be a string or object for " + entity.getURI());
+	}
+
+	private static ArrayList<String> readWikidataTypeIds(JsonElement value, Logger log, String entityURI) {
+		ArrayList<String> result = new ArrayList<String>();
+		if (value == null || value.isJsonNull()) return result;
+		if (!value.isJsonArray()) {
+			log.warn("Ignoring entity type IDs: expected an array for " + entityURI);
+			return result;
+		}
+		for (JsonElement entry : value.getAsJsonArray()) {
+			if (entry != null && entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()
+					&& !entry.getAsString().trim().isEmpty()) {
+				result.add(entry.getAsString());
+			} else {
+				log.warn("Ignoring invalid entity type ID for " + entityURI);
+			}
+		}
+		return result;
+	}
+
+	private static ArrayList<String> readInscriptionTexts(JsonElement value, Logger log) {
+		ArrayList<String> result = new ArrayList<String>();
+		if (value == null || value.isJsonNull()) return result;
+		JsonArray entries = new JsonArray();
+		if (value.isJsonArray()) entries = value.getAsJsonArray();
+		else entries.add(value);
+		for (JsonElement entry : entries) {
+			if (entry == null || entry.isJsonNull()) continue;
+			if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
+				String text = entry.getAsString();
+				// OWLAPI handles XML serialization; preserve the original inscription text verbatim.
+				if (!text.trim().isEmpty()) result.add(text);
+			} else log.warn("Ignoring non-string inscriptionText value");
+		}
+		return result;
+	}
+
+	/** Object arrays for parts/client; a QID string or QID array for dedicatedTo. */
+	private static ArrayList<WikidataReference> readWikidataReferences(JsonElement value, boolean objectEntries,
+			JsonObject catalogue, Logger log, String field) {
+		ArrayList<WikidataReference> result = new ArrayList<WikidataReference>();
+		if (value == null || value.isJsonNull()) return result;
+		JsonArray entries = new JsonArray();
+		if (value.isJsonArray()) entries = value.getAsJsonArray();
+		else if (!objectEntries) entries.add(value);
+		else {
+			log.warn("Ignoring " + field + ": expected an array of objects");
+			return result;
+		}
+		for (JsonElement entry : entries) {
+			if (entry == null || entry.isJsonNull()) continue;
+			String qid, label = "", url = "", englishDescription = "";
+			if (objectEntries && entry.isJsonObject()) {
+				JsonObject object = entry.getAsJsonObject();
+				qid = optionalString(object, "qid");
+				label = optionalString(object, "label");
+				url = optionalString(object, "url");
+				JsonElement description = object.get("enDesc");
+				if (description != null && description.isJsonPrimitive() && description.getAsJsonPrimitive().isString()) {
+					englishDescription = description.getAsString();
+				}
+			} else if (!objectEntries && entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
+				qid = entry.getAsString().trim();
+			} else {
+				log.warn("Ignoring invalid entry in " + field);
+				continue;
+			}
+			if (qid.isEmpty()) continue;
+			if (!qid.matches("Q[0-9]+")) {
+				log.warn("Ignoring invalid QID in " + field + ": " + qid);
+				continue;
+			}
+			if (label.isEmpty() && catalogue.has(qid) && catalogue.get(qid).isJsonObject()) {
+				JsonObject resource = catalogue.getAsJsonObject(qid);
+				label = optionalString(resource, "enName");
+				if (label.isEmpty()) label = optionalString(resource, "itName");
+			}
+			result.add(new WikidataReference(qid, label, url, englishDescription));
+		}
+		return result;
+	}
+
+	private static String timeSpanEndpoint(JsonObject span, String key) {
+		JsonElement value = span.get(key);
+		if (value == null || !value.isJsonPrimitive()) return null;
+		String text = value.getAsString();
+		return text.trim().isEmpty() ? null : text;
+	}
+
+	private static String optionalString(JsonObject object, String key) {
+		JsonElement value = object.get(key);
+		return value != null && value.isJsonPrimitive() ? value.getAsString().trim() : "";
+	}
+
+	private static ArrayList<NarrativeSource> readNarrativeSources(JsonElement value, Logger log) {
+		ArrayList<NarrativeSource> sources = new ArrayList<NarrativeSource>();
+		if (value == null || value.isJsonNull()) return sources;
+		if (!value.isJsonArray()) {
+			log.warn("Ignoring narrativeSources: expected an array");
+			return sources;
+		}
+		for (JsonElement entry : value.getAsJsonArray()) {
+			if (entry == null || !entry.isJsonObject()) {
+				log.warn("Ignoring invalid narrativeSources entry: expected an object");
+				continue;
+			}
+			JsonObject source = entry.getAsJsonObject();
+			String path = optionalString(source, "path");
+			if (path.isEmpty()) {
+				log.warn("Ignoring narrativeSources entry without a path");
+				continue;
+			}
+			sources.add(new NarrativeSource(path, optionalString(source, "citation")));
+		}
+		return sources;
+	}
+
+	/** Accept legacy URLs and objects with url/title/type/mediaType, including mixed arrays. */
+	private static ArrayList<DigitalObject> readDigitalObjects(JsonElement value, String defaultMediaType) {
+		ArrayList<DigitalObject> result = new ArrayList<DigitalObject>();
+		if (value == null || value.isJsonNull()) return result;
+		if (value.isJsonArray()) {
+			for (JsonElement entry : value.getAsJsonArray()) result.addAll(readDigitalObjects(entry, defaultMediaType));
+		} else if (value.isJsonObject()) {
+			JsonObject object = value.getAsJsonObject();
+			String url = optionalString(object, "url");
+			String mediaType = optionalString(object, "mediaType");
+			if (mediaType.isEmpty()) mediaType = defaultMediaType;
+			if (!url.isEmpty()) result.add(new DigitalObject(url, optionalString(object, "title"),
+					optionalString(object, "type"), mediaType));
+		} else if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+			String url = value.getAsString().trim();
+			if (!url.isEmpty()) result.add(new DigitalObject(url, "", "", defaultMediaType));
+		}
+		return result;
 	}
 	
 	private static ArrayList<Reference> makeReferenceList(JsonArray sources, HashMap<String, Entity> wikiResources, String sourceType) {

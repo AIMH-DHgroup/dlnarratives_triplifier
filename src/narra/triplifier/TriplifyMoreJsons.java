@@ -50,6 +50,7 @@ import org.semanticweb.owlapi.util.AutoIRIMapper;
 import narra.triplifier.model.JsonToJava;
 import narra.triplifier.model.ModelMerger;
 import narra.triplifier.model.OWLOntologyCreator;
+import narra.triplifier.model.OntologyExportModels;
 import narra.triplifier.model.OWLOntologyPopulator;
 import narra.triplifier.model.OWLOntologyPopulator2Nuova;
 import narra.triplifier.reasoner.ExplanationReasonerModel;
@@ -117,6 +118,7 @@ public class TriplifyMoreJsons {
 				log.error("\nINSERT - Errore nel caricamento della configurazione");
 			}
 			PropertyConfigurator.configure(properties);
+			boolean exportReferences = OntologyExportModels.exportReferences(properties);
 	
 			OWLOntologyManager manager = OWLManager.createConcurrentOWLOntologyManager();
 			AutoIRIMapper mapper=new AutoIRIMapper(new File(properties.getProperty("folderOntologies")), true);
@@ -189,6 +191,9 @@ public class TriplifyMoreJsons {
 			boolean consistent = false;
 			
 			try {
+				OntologyExportModels exportModels = new OntologyExportModels(ontology, exportReferences);
+				ontology = exportModels.getValidationOntology();
+				OWLOntology generatedOntology = exportModels.getGeneratedOntology();
 				ExplanationReasonerModel erm = new ExplanationReasonerModel(ontology, reportPath);
 				PrintWriter writer = erm.getWriter();
 				OpenlletReasoner reasoner = erm.getReasoner();
@@ -198,13 +203,15 @@ public class TriplifyMoreJsons {
 					
 							
 					// Create ontology
-					OWLOntologyCreator ontoCreator = new OWLOntologyCreator(manager, ontology);
+					OWLOntologyCreator ontoCreator = new OWLOntologyCreator(manager, generatedOntology);
 					ontoCreator.createOntology();
+					exportModels.includeGeneratedAxiomsForValidation();
 					consistent = reasoner.isConsistent();
 	
 					// Populate ontology
 					OWLOntologyPopulator2Nuova ontoPopulator = new OWLOntologyPopulator2Nuova();
-					ontoPopulator.populateOntology(ontology, narrative);
+					ontoPopulator.populateOntology(generatedOntology, narrative);
+					exportModels.includeGeneratedAxiomsForValidation();
 					
 					//OWLOntologyPopulator ontoPopulator = new OWLOntologyPopulator();
 					//ontoPopulator.populateOntology(ontology, narrative);
@@ -290,15 +297,15 @@ public class TriplifyMoreJsons {
 				if (result > 0) {
 	
 	
-					RDFXMLDocumentFormat rdfDocFormat = ("true".equalsIgnoreCase(properties.getProperty("expandOntology")))
-							? (RDFXMLDocumentFormat) OWLOntologyCreator.setRdfPrefix(inferredOntology) :new RDFXMLDocumentFormat();
+					OWLOntology ontologyToSave = exportModels.selectExportOntology(inferredOntology);
+					RDFXMLDocumentFormat rdfDocFormat = exportModels.documentFormat(ontologyToSave, properties);
 							
 							// Save a local copy of the ontology
 							// log.info("Starting graph storage operations");
 							long startTime = System.currentTimeMillis();
 	
 							URI fileURI = new File(owlPath).toURI();
-							manager.saveOntology(inferredOntology, rdfDocFormat, IRI.create(fileURI));
+							manager.saveOntology(ontologyToSave, rdfDocFormat, IRI.create(fileURI));
 							endTime = System.currentTimeMillis();
 							// log.info(fileURI.toString() + " ...saved");
 							log.debug("tempo totale di scrittura: " + (endTime-startTime) + "ms");
@@ -332,7 +339,7 @@ public class TriplifyMoreJsons {
 							local= "https://tool.dlnarratives.eu/fuseki/moving"; 
 							
 							//local= "http://localhost:3030/provaLocale/";
-							//RDFConnection conn = RDFConnection.connectPW(local,"prate","DQ2ELA8AebyQ");
+							//RDFConnection conn = RDFConnection.connectPW(local,"","");
 							//RDFConnection conn = RDFConnection.connect(local);
 							
 							
@@ -441,4 +448,3 @@ public class TriplifyMoreJsons {
 
 
 }
-

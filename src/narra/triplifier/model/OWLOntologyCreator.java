@@ -27,7 +27,6 @@ import org.semanticweb.owlapi.vocab.XSDVocabulary;
 import org.apache.jena.vocabulary.OWL;
 
 import narra.triplifier.resource.Vocabulary;
-import narra.triplifier.resource.Work;
 import narra.triplifier.util.Log4JClass;
 import uk.ac.manchester.cs.owl.owlapi.OWLAnnotationPropertyImpl;
 import uk.ac.manchester.cs.owl.owlapi.OWLDatatypeImpl;
@@ -35,7 +34,7 @@ import uk.ac.manchester.cs.owl.owlapi.OWLLiteralImpl;
 
 public class OWLOntologyCreator {
 
-	private enum PrefixNs{rdf, rdfs, owl, ecrm, crminf, efrbroo, cnt, dc, dctypes, narra, time, base}
+	private enum PrefixNs{rdf, rdfs, owl, ecrm, crminf, efrbroo, cnt, dc, dctypes, narra, time, base, narrativeOnt}
 
 	// Get logger instance
 	private Logger log = null;
@@ -63,11 +62,15 @@ public class OWLOntologyCreator {
 		preMan.setPrefix(PrefixNs.narra.toString(),           Vocabulary.narra);
 		preMan.setPrefix(PrefixNs.time.toString(),            Vocabulary.time);
 		preMan.setDefaultPrefix(Vocabulary.base);
+		preMan.setPrefix("crmdig", Vocabulary.crmdig);
+		preMan.setPrefix("crmsciHdt", Vocabulary.crmsciHdt);
+		preMan.setPrefix("crminfHdt", Vocabulary.crminfHdt);
 		return preMan;
 	}
 
 	public void createOntology() {
 		try {
+			ReferenceOntologyMigration.prepare(model);
 			/*
 			// Informazioni sull'ontologia
 			Ontology onto = model.createOntology(Vocabulary.narr);
@@ -99,16 +102,10 @@ public class OWLOntologyCreator {
 			// Class narra:Narrative
 			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Narrative.toString(),
-				"This class represents a narrative.",
+				"An account of connected events organised through temporal, causal or thematic relationships to convey a coherent story.",
 				Vocabulary.narra + Vocabulary.narraNames.Information_Object.toString()
 			);
 			
-			// Class narra:Event
-			createClassWithDescriptionAndSuperclass(
-				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
-				"This class represents an event. Equivalent to the CRM class E5 Event.",
-				Vocabulary.narra + Vocabulary.narraNames.Entity.toString()
-			);
 			
 			// Class narra:Fabula
 			createClassWithDescriptionAndSuperclass(
@@ -120,7 +117,7 @@ public class OWLOntologyCreator {
 			// Class narra:Narration
 			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Narration.toString(),
-				"This class represents the narration of a narrative, i.e. an individual work"
+				"This class represents the narration of a narrative, i.e. a work"
 				+ " that tells the events of the narrative through some form of media (text, video, audio, etc.).",
 				Vocabulary.narra + Vocabulary.narraNames.Work.toString()
 			);
@@ -135,18 +132,15 @@ public class OWLOntologyCreator {
 			// Class narra:ActorWithRole
 			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.ActorWithRole.toString(),
-				"In order to assign a role to an actor, this reification class was introduced."
-				+ "Through the property hadParticipant an event is related with this class."
-				+ "ActorWithRole is related with the class Actor through the property hasSubject"
-				+ "and to a literal that represents the role through the property hasRole.",
+				"To assign a role to an actor, this reification class was introduced. Through the property hadParticipant an event is related with this class. ActorWithRole is related with the class Actor through the property hasSubject and to a literal that represents the role through the property hasRole.",
 				Vocabulary.narra + Vocabulary.narraNames.Entity.toString()
 			);
 			
 			// Class narra:Role
 			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Role.toString(),
-				"This class represents a role in the event.",
-				Vocabulary.narra + Vocabulary.narraNames.Entity.toString()
+				"This class represents a role of an instance of ActorWithRole in the event.",
+				Vocabulary.narra + Vocabulary.narraNames.Type.toString()
 			);
 
 			// Class narra:Proposition
@@ -158,111 +152,134 @@ public class OWLOntologyCreator {
 
 
 			// Equivalent classes to CIDOC CRM classes
+			
+			createClassWithDescriptionAndSuperclass(
+				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
+				"This class comprises distinct, delimited and coherent processes and interactions of a material\n"
+				+ "nature, in cultural, social or physical systems. Equivalent to the CRM class E5 Event. \n"
+				+ "Events are observable entities according to CRMsci.",
+				Vocabulary.narra + Vocabulary.narraNames.Period.toString()
+			);
+			
+			createClassWithDescriptionAndSuperclass(
+					Vocabulary.narra + Vocabulary.narraNames.Event,
+					".",
+					Vocabulary.narra + Vocabulary.narraNames.Observable_Entity);
+			
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Entity.toString(), 
 				"This class represents an entity. Equivalent to the CRM class E1 CRM Entity."
 			);
-			createClassWithDescription(
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Appellation.toString(), 
-				"This class represents an appellation. Equivalent to the CRM class E41 Appelation."
-			);
-			createClassWithDescription(
+				"This class encompasses individual signs, whether meaningful or not, and combinations of signs organised according to a defined syntax, which serve or may serve to refer to and identify a particular instance of a class within a given context. Equivalent to the CRM class E41 Appelation.",
+				Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString()
+				);
+			
+			createClassWithDescriptionAndSuperclass(
+					Vocabulary.narra + Vocabulary.narraNames.Identifier.toString(), 
+					"This class comprises strings or codes assigned to instances of E1 CRM Entity in order to identify them uniquely and permanently within the context of one or more organisations. Equivalent to CRM class E42 Identifier.",
+					Vocabulary.narra + Vocabulary.narraNames.Appellation.toString()
+				);
+			
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Activity.toString(),
-				 "This class represents an activity. Equivalent to the CRM class E7 Activity."
+				 "This class represents actions intentionally carried out by instances of the class Actor. Equivalent to the CRM class E7 Activity.",
+				 Vocabulary.narra + Vocabulary.narraNames.Event.toString()
+				
 			);
-			createClassWithDescription(
+			
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Creation.toString(),
-				 "This class represents a creation. Equivalent to the CRM class E65 Creation."
+				 "This class represents a creation event. Equivalent to the CRM class E65 Creation.",
+				 Vocabulary.narra + Vocabulary.narraNames.Activity.toString()
 			);
-			createClassWithDescription(
+			
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Actor.toString(),
-				 "This class represents an actor. Equivalent to the CRM class E39 Actor."
+				 "This class represents people, either individually or in groups, who have the potential to perform intentional action. Equivalent to the CRM class E39 Actor.",
+				 Vocabulary.narra + Vocabulary.narraNames.Persistent_Item.toString()
 			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
-				 "This class represents an event. Equivalent to the CRM class E5 Event."
-			);
-			createClassWithDescription(
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Place.toString(),
-				 "This class represents a place. Equivalent to the CRM class E53 Place."
+				 "This class represents a place. Equivalent to the CRM class E53 Place.",
+				 Vocabulary.narra + Vocabulary.narraNames.Entity.toString()
 			);
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Physical_Thing.toString(),
-				 "This class represents a physical thing. Equivalent to the CRM class E18 Physical Thing."
+				 "This class comprises all persistent physical items with a relatively stable form, human-made or natural. Equivalent to the CRM class E18 Physical Thing."
 			);
-			createClassWithDescription(
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Information_Object.toString(),
-				 "This class represents an information object. Equivalent to the CRM class E73 Information Object."
+				 ".",
+				 Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString()
 			);
+			createClassWithDescriptionAndSuperclass(
+					Vocabulary.narra + Vocabulary.narraNames.Information_Object.toString(),
+					 "This class comprises identifiable immaterial items, such as poems, jokes, data sets, images, texts, multimedia objects, procedural prescriptions, computer program code, algorithm or mathematical formulae, that have an objectively recognizable structure and are documented as single units. Equivalent to the CRM class E73 Information Object",
+					 Vocabulary.narra + Vocabulary.narraNames.Propositional_Object.toString()
+				);
+			
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Persistent_Item.toString(),
-				 "This class represents a persistent item. Equivalent to the CRM class E77 Persistent Item."
+				 "This class comprises items that have persistent characteristics of structural nature substantially related to their identity and their integrity, sometimes known as “endurants” in philosophy. Equivalent to the CRM class E77 Persistent Item."
 			);
-			createClassWithDescription(
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Space_Primitive.toString(),
-				"This class represents a space primitive. Equivalent to the CRM class E94 Space primitive."
+				"This class comprises instances of E59 Primitive Value for space that should be implemented with appropriate validation, precision and references to spatial coordinate systems to express geometries on or relative to Earth, or on any other stable constellations of matter, relevant to cultural and scientific documentation. Equivalent to the CRM class E94 Space primitive.",
+				Vocabulary.narra + Vocabulary.narraNames.Appellation.toString()
 			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Visual_Item.toString(),
-				"This class represents a visual item. Equivalent to the CRM class E36 Visual Item."
-			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Time_Span.toString(),
-				"This class represents a time span. Equivalent to the CRM class E52 Time Span."
-			);
-			createClassWithDescription(
+			
+			createClassWithDescriptionAndSuperclass(Vocabulary.narra + Vocabulary.narraNames.Visual_Item,
+					"This class comprises the intellectual or conceptual aspects of recognisable marks and images. Equivalent to the CRM class E36 Visual Item", 
+					Vocabulary.narra + Vocabulary.narraNames.Information_Object
+				);
+
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Person.toString(),
-				"This class represents a person. Equivalent to the CRM class E21 Person."
+				"This class represents a person. Equivalent to the CRM class E21 Person.",
+				Vocabulary.narra + Vocabulary.narraNames.Actor.toString()
 			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Birth.toString(),
-				"This class represents a birth. Equivalent to the CRM class E67 Birth."
-			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Physical_Object.toString(),
-				"This class represents a physical object. Equivalent to the CRM class E19 Physical Object."
-			);
-			createClassWithDescription(
+			
+			//createClassWithDescription(
+			//	Vocabulary.narra + Vocabulary.narraNames.Physical_Object.toString(),
+			//	"This class represents a physical object. Equivalent to the CRM class E19 Physical Object."
+			//);
+			
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Propositional_Object.toString(),
-				"This class represents a propositional object. Equivalent to the CRM class E89 Propositional Object."
+				"This class comprises immaterial items, including but not limited to stories, plots, procedural prescriptions, algorithms, laws of physics or images that are, or represent in some sense, sets of propositions about real or imaginary things and that are documented as single units or serve as topic of discourse. Equivalent to the CRM class E89 Propositional Object.",
+				Vocabulary.narra + Vocabulary.narraNames.Conceptual_Object.toString()
 			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Death.toString(),
-				"This class represents a death. Equivalent to the CRM class E69 Death."
-			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Joining.toString(),
-				"This class represents a joining. Equivalent to the CRM class E85 Joining."
-			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Leaving.toString(),
-				"This class represents a leaving. Equivalent to the CRM class E86 Leaving."
-			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Creation.toString(),
-				"This class represents a creation. Equivalent to the CRM class E65 Creation."
-			);
+			
+			createClassWithDescriptionAndSuperclass(
+					Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString(),
+					"This class comprises identifiable symbols and any aggregation of symbols, such as characters, identifiers, traffic signs, emblems, texts, data sets, images, musical scores, multimedia objects, computer program code, or mathematical formulae that have an objectively recognizable structure and that are documented as single units. Equivalent to the CRM class E90 Symbolic Object.",
+					Vocabulary.narra + Vocabulary.narraNames.Conceptual_Object.toString()
+				);
+
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Conceptual_Object.toString(),
-				"This class represents a conceptual object. Equivalent to the CRM class E28 Conceptual Object."
+				"This class represents non-material products of our minds and other human produced data that have become objects of a discourse about their identity, circumstances of creation, or historical implication. Equivalent to the CRM class E28 Conceptual Object."
 			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Birth.toString(),
-				"This class represents a birth. Equivalent to the CRM class E67 Birth."
+			
+			createClassWithDescriptionAndSuperclass(
+					Vocabulary.narra + Vocabulary.narraNames.Type,
+					"This class comprises concepts denoted by terms from thesauri and controlled vocabularies used to characterize and classify instances of classes. Equivalent to the CRM class E55 Type.",
+					Vocabulary.narra + Vocabulary.narraNames.Conceptual_Object);
+			
+			createClassWithDescriptionAndSuperclass(Vocabulary.narra + Vocabulary.narraNames.Spacetime_Volume,
+					"This class represents four-dimensional, possibly fuzzy point sets (volumes) in physical spacetime, regardless of their geometric form. Equivalent to CRM E92 Spacetime Volume.",
+					Vocabulary.narra + Vocabulary.narraNames.Entity
 			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Death.toString(),
-				"This class represents a death. Equivalent to the CRM class E69 Death."
-			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Joining.toString(),
-				"This class represents a joining. Equivalent to the CRM class E85 Joining."
-			);
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Leaving.toString(),
-				"This class represents a leaving. Equivalent to the CRM class E86 Leaving."
+			
+			createClassWithDescriptionAndSuperclass(Vocabulary.narra + Vocabulary.narraNames.Period,
+					"This class comprises sets of coherent phenomena or cultural manifestations occurring in time and space. Equivalent to the CRM class E4 Period.", 
+					Vocabulary.narra + Vocabulary.narraNames.Spacetime_Volume
 			);
 
+
+			
 			
 			// CRMinf classes
 			createClassWithDescription(
@@ -337,13 +354,14 @@ public class OWLOntologyCreator {
 			);
 
 			// Equivalent narra classes of CRMinf classes
-			createClassWithDescription(
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Observable_Entity.toString(), 
-				"This class represents an observable entity. Equivalent to the CRMinf class S15 Observable Entity."
+				"This class represents an entity that can be observed by measurement or detection devices or by human sensory impression including when enhanced by tools. Equivalent to the CRMsci S15 Observable Entity.",
+				Vocabulary.narra + Vocabulary.narraNames.Entity.toString()
 			);
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Observation.toString(), 
-				"This class represents an observation. Equivalent to the CRMinf class S4 Observation."
+				"This class comprises activity of gaining scientific knowledge about particular states of physical reality through empirical evidence, experiments and measurements. Equivalent to the CRMsci S4 Observation"
 			);
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Belief.toString(), 
@@ -351,68 +369,87 @@ public class OWLOntologyCreator {
 			);
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Inference_Making.toString(), 
-				"This class represents an inference making. Equivalent to the CRMinf class I5 Inference Making."
+				"This class comprises the action of making honest propositions and statements about particular states of affairs in reality or possible realities, or categorical descriptions of reality by using inferences from other statements based on hypotheses and any form of formal or informal logic. It includes evaluations, calculations, and interpretations, based on mathematical formulations and propositions. Equivalent to the CRMinf class I5 Inference Making."
 			);
-			createClassWithDescription(
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Proposition_Set.toString(), 
-				"This class represents a proposition set. Equivalent to the CRMinf class I4 Proposition Set."
+				"This class comprises the sets of formal, binary propositions that an I2 Belief is held about. It could be implemented as a named graph, a spreadsheet or any other structured dataset. Equivalent to the CRMinf class I4 Proposition Set.",
+				Vocabulary.narra + Vocabulary.narraNames.Propositional_Object.toString()
 			);
 
 			
-			// EFRBRoo classes
-			createClassWithDescription(
-				Vocabulary.efrbroo + Vocabulary.efrbrooNames.F1_Work.toString(), 
-				"A Work is the outcome of an intellectual process of one or more persons. Inherent to the notion" +
-				"of work is the existence of recognisable realizations of the work in the form of one or more" +
-				"expressions. Works are often regarded as finished and discrete e.g. when declared as such by the" +
-				"creator of the work or based on the elaboration or logical coherence of its content. However," +
-				"works may be recognized as existing but unfinished e.g. if the creators deliberately or" +
-				"accidentally never explicitly finished a particular Expression but have left behind partial" +
-				"expressions. \n" +
-				"In the absence of explicit information about the initial conception, which is rarely available, the" +
-				"first expression created constitutes witness of the beginning of existence of a Work." +
-				"A Work can evolve over time, such as through revised editions. A Work may be elaborated by" +
-				"one or more Actors simultaneously, in parallel, or over time. Additional expressions of a Work" +
-				"can continue to be created over time." +
-				"The boundaries of a Work have nothing to do with the value of the intellectual achievement but" +
-				"only with the dominance of a concept." +
-				"The main purpose of this class is to enable bringing together intellectually equivalent" +
-				"Expressions in order to display to a user all available alternatives of the same intellectual or" +
-				"artistic content."
-			);
-
-			// Equivalent narra classes of EFRBRoo classes
-			createClassWithDescription(
-				Vocabulary.narra + Vocabulary.narraNames.Work.toString(), 
-				"This class represents a work. Equivalent to the LRMoo class F1 Work."
-			);
 
 
-			// Equivalent narra classes of CRMgeo classes
+			// Equivalent narra classes of CRMgeo and geoSPARQL classes
 
 			// Class narra:Phenomenal_Place, eqivalent to crmgeo:SP2_Phenomenal_Place
-			createClassWithDescription(
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Phenomenal_Place.toString(),
-			 "This class is equivalent to  the class crmgeo:SP2_Phenomenal_Place."
+			 "This class comprises instances of Place whose extent and position is defined by the spatial projection of the spatiotemporal extent of a real world phenomenon that can be observed or measured. This class is equivalent to the CRMgeo class SP2_Phenomenal_Place.",
+			 Vocabulary.narra + Vocabulary.narraNames.Place.toString()
+			);
+			createClassWithDescriptionAndSuperclass(
+					Vocabulary.narra + Vocabulary.narraNames.Phenomenal_Place.toString(),
+				 ".",
+				 Vocabulary.narra + Vocabulary.narraNames.Feature.toString()
 			);
 
 			// Class narra:Spatial_Coordinate_Reference_System, eqivalent to crmgeo:SP4_Spatial_Coordinate_Reference_System
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Spatial_Coordinate_Reference_System.toString(), 
-				"This class is equivalent to  the class crmgeo:SP4_Spatial_Coordinate_Reference_System."
+				"This class compromises systems that are used to describe locations in a SP3 Reference Space. This class is equivalent to the CRMgeo class SP4_Spatial_Coordinate_Reference_System."
+			);
+			
+			// Class narra:Reference_space
+			createClassWithDescriptionAndSuperclass(
+				Vocabulary.narra + Vocabulary.narraNames.Reference_Space.toString(),
+			 "This class comprises the (typically Euclidian) Space that is at rest in relation to an instance of Physical Thing and extends infinitely beyond it. Equivalent to the CRMgeo class SP3 Reference Space.",
+			 Vocabulary.narra + Vocabulary.narraNames.Entity.toString()
 			);
 
 			// Class narra:Spatial_Coordinate_Reference_System, eqivalent to crmgeo:SP5_Geometric_Place_Expression
-			createClassWithDescription(
+			createClassWithDescriptionAndSuperclass(
+					Vocabulary.narra + Vocabulary.narraNames.Geometric_Place_Expression.toString(), 
+					".",
+					Vocabulary.narra + Vocabulary.narraNames.Information_Object.toString()
+				);
+			createClassWithDescriptionAndSuperclass(
+					Vocabulary.narra + Vocabulary.narraNames.Geometric_Place_Expression.toString(), 
+					".",
+					Vocabulary.narra + Vocabulary.narraNames.Space_Primitive.toString()
+				);
+			
+			createClassWithDescriptionAndSuperclass(
 				Vocabulary.narra + Vocabulary.narraNames.Geometric_Place_Expression.toString(), 
-				"This class is equivalent to  the class crmgeo:SP5_Geometric_Place_Expression."
+				"This class comprises definitions of places by quantitative expressions. Equivalent to the CRMgeo class SP5_Geometric_Place_Expression.",
+				Vocabulary.narra + Vocabulary.narraNames.Geometry.toString()
+			);
+			
+			// Class narra:Feature, equivalent to geoSPARQL feature
+			createClassWithDescription(
+				Vocabulary.narra + Vocabulary.narraNames.Feature.toString(), 
+				"This class represents any real-world entity or phenomenon with a spatial location. Equivalent to the GeoSPARQL class Feature."
+			);
+			
+			// Class narra:Geometry, equivalent to geoSPARQL geometry 
+			createClassWithDescription(
+				Vocabulary.narra + Vocabulary.narraNames.Geometry.toString(), 
+				"The Geometry class is based on the specifications in ISO 19107 (ISO 2003) and in particular of the GM_Object. GM_Object is the root class of the geometric object taxonomy and supports interfaces common to all geographically referenced geometric objects. Equivalent to the GeoSPARQL class Geometry."
 			);
 
 			// Time Ontology in OWL
 			createClassWithDescription(
 				Vocabulary.narra + Vocabulary.narraNames.Instant, 
-				"This class is equivalent to the class time:Instant"
+				"This class repesent a time instant. Equivalent to the class time:Instant"
 			);
+			
+			
+			// Equivalent classes to LRMoo
+			
+			//work
+			createClassWithDescriptionAndSuperclass(Vocabulary.narra + Vocabulary.narraNames.Work,
+				"This class represents a work supporting Narration. Equivalent to LRMoo class F1  Work.",
+				Vocabulary.narra + Vocabulary.narraNames.Propositional_Object);
 
 
 			// ///////////////////////////////////////////////////////////// //
@@ -427,7 +464,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.propSubject.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
-				"This property relates a proposition to its subject (an event)."
+				"This property relates a proposition to its subject (an event). Equivalent to the NOnt property propSubject."
 			);
 
 			// Property narra:propPredicate
@@ -435,7 +472,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.propPredicate.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(),
 				OWL.ObjectProperty.toString(),
-				"This property relates a proposition to its predicate (a property)."
+				"This property relates a proposition to its predicate (a property). Equivalent to the NOnt property propPredicate."
 			);
 
 			// Property narra:propObject
@@ -443,15 +480,16 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.propObject.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Entity.toString(),
-				"This property relates a proposition to its object (an entity)."
+				"This property relates a proposition to its object (an entity). Equivalent to the NOnt property propObject."
 			);
+
 
 			// Property narra:hasText
 			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.hasText.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Narrative.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString(),
-				"This property relates a narrative to the text that expresses it."
+				"This property relates a narrative to the text that expresses it. Equivalent to the NOnt property hasText."
 			);
 			
 			// Property narra:partOfNarrative
@@ -459,15 +497,15 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.partOfNarrative.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Narrative.toString(),
-				"This property relates an event to the narrative that contains it."
+				"This property relates an event to the narrative that contains it. Equivalent to the NOnt property partOfNarrative."
 			);
 			
-			// Property narra:partOfNarrative
+			// Property narra:holdsBelief
 			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.holdsBelief.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Actor.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Belief.toString(),
-				"This property relates an actor to the belief held by him/her."
+				"This property relates an actor to the belief held by him/her/they. Equivalent to the NOnt property holdsBelief."
 			);
 			
 			// Property narra:hasEntity
@@ -475,7 +513,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.hasEntity.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Entity.toString(),
-				"This property relates an entity to his event."
+				"This property relates an entity to his event. Equivalent to the NOnt property hasEntity."
 			);
 			
 			// Property narra:isEntityOf
@@ -483,7 +521,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.isEntityOf.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Entity.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
-				"This property relates an event to his entity."
+				"This property relates an event to his entity. Equivalent to the NOnt property isEntityOf."
 			);
 			
 			// Property narra:isPresentedBefore
@@ -491,7 +529,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.isPresentedBefore.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
-				"This property relates an event to another event presented before"
+				"This property relates an event to another event presented before. Equivalent to the NOnt property isPresentedBefore."
 			);
 			
 			// Property narra:isPresentedAfter
@@ -507,8 +545,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.instantEquals.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Instant.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Instant.toString(),
-				"This property relates an instant with another instant that is equal to it."
-				+ "This is needed to match uncertain instants that are inferred to be the same by the reasoner."
+				"This property relates an instant with another instant that is equal to it. This is needed to match uncertain instants that are inferred to be the same by the reasoner. Equivalent to the NOnt property instantEquals."
 			);
 
 			// Property narra:hadParticipant
@@ -516,7 +553,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.hadParticipant.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.ActorWithRole.toString(),
-				"This property relates an event with an instance of the class ActorWithRole."
+				"This property relates an event with an instance of the class ActorWithRole. Equivalent to the NOnt property hadParticipant."
 			);
 
 			// Property narra:hasSubject
@@ -524,7 +561,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.hasSubject.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.ActorWithRole.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Actor.toString(),
-				"This property relates the class ActorWithRole with the class E39 Actor."
+				"This property relates the class ActorWithRole with the class E39 Actor. Equivalent to the NOnt property hasSubject."
 			);
 
 			// Property narra:hasRole
@@ -532,7 +569,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.hasRole.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.ActorWithRole.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Role.toString(),
-				"This property relates the class ActorWithRole with a literal that represents."
+				"This property relates the class ActorWithRole with a role that represents. Equivalent to the NOnt property hasRole."
 			);
 
 			// Property narra:hasSource
@@ -540,23 +577,16 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.hasSource.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Information_Object.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Observable_Entity.toString(),
-				"This property directly relates a proposition with an observable entity."
+				"This property directly relates a proposition with an observable entity. Equivalent to the NOnt property hasSource."
 			);
 
 
 			// Property narra:hasTextFragment
 			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.hasTextFragment.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(), // was Information Object
-				Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString(), // was Expression Fragment
-				"This property relates a proposition with a text fragment."
-			);
-
-			createObjPropertyWithDomainRangeAndDescription(
-				Vocabulary.narra + Vocabulary.narraNames.isTextFragmentOf.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString(), 
-				Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(), 
-				"This property relates a text fragment with a proposition."
+				Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString(),
+				Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString(),
+				"This property relates a proposition with a text fragment. Equivalent to the NOnt property hasTextFragment."
 			);
 
 			// Property narra:hasReference
@@ -574,20 +604,25 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.causallyDependsOn.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
-				"This property relates an event with another event that caused it."
-				+ "This property connects events that in normal discourse are predicated"
-				+ "to have a cause-effect relation, e.g. the eruption of the Vesuvius"
-				+ "caused the destruction of Pompeii."
+				"This property relates an event with another event that caused it.This property connects events that in normal discourse are predicatedto have a cause-effect relation, e.g. the eruption of the Vesuviuscaused the destruction of Pompeii. Equivalent to the NOnt property causallyDependsOn."
 			
 			);
+			
+			// Property narra:hasNarration
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.hasNarration.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Narrative.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Narration.toString(),
+					"This property relates a narrative with a narration. Equivalent to the NOnt property hasNarration."
+				);
 
 			
 			// Property narra:isAboutCountry
 			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.isAboutCountry.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Propositional_Object.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Entity.toString(),
-				"This property relates a narrative with a country."
+				Vocabulary.narra + Vocabulary.narraNames.Narrative.toString(),
+				Vocabulary.narra + Vocabulary.narraNames.Place.toString(),
+				"This property relates a narrative with a country. Equivalent to the NOnt property isAboutCountry."
 			);
 			
 			createObjectPropertySuperproperty(
@@ -598,17 +633,24 @@ public class OWLOntologyCreator {
 			// Property narra:isAboutLAU
 			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.isAboutLAU.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Propositional_Object.toString(),
+				Vocabulary.narra + Vocabulary.narraNames.Narrative.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Entity.toString(),
-				"This property relates a narrative with a LAU."
+				"This property relates a narrative with a Local Administrative Unite (LAU). LAU are the building blocks of the NUTS (nomenclature of territorial units for statistics) and statistical regions, comprising the municipalities and communes of the European Statistical System (ESS). Equivalent to the NOnt property isAboutLAU."
 			);
 
 			createObjectPropertySuperproperty(
 				Vocabulary.narra + Vocabulary.narraNames.isAboutLAU.toString(), 
 				Vocabulary.narra + Vocabulary.narraNames.is_about.toString()
 			);
-
-
+			
+			// Property narra:hasFabula
+			createObjPropertyWithDomainRangeAndDescription(
+				Vocabulary.narra + Vocabulary.narraNames.hasFabula.toString(),
+				Vocabulary.narra + Vocabulary.narraNames.Narrative.toString(),
+				Vocabulary.narra + Vocabulary.narraNames.Fabula.toString(),
+				"This property relates a narrative to its Fabula. Equivalent to the NOnt propoerty hasFabula."
+			);
+			
 
 			// ////////////////////////////////////////////////////////////////
 			// Declaration Equivalent narra properties of reference ontologies properties
@@ -621,6 +663,21 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.Appellation.toString(),
 				"This property relates an entity to its identifier. Equivalent to the CRM property P1 is identified by."
 			);
+			
+			
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.is_about.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Propositional_Object .toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Entity.toString(),
+					"This property documents that an instance of Propositional Object has as subject an instance of Entity. Equivalent to the CRM property P129 is about."
+				);
+			
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.consists_of.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Period .toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Period.toString(),
+					"This property associates an instance of Period with another instance of Period. Equivalent to the CRM property P9 consists of."
+				);
 
 			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.carried_out_by.toString(),
@@ -634,13 +691,6 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.Entity.toString(),
 				XSDVocabulary.STRING.toString(),
 				"This property relates an entity to a note about it. Equivalent to the CRM property P3 has note."
-			);
-
-			createObjPropertyWithDomainRangeAndDescription(
-				Vocabulary.narra + Vocabulary.narraNames.has_time_span.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Entity.toString(), // E2 Temporal Entity
-				Vocabulary.narra + Vocabulary.narraNames.Time_Span.toString(),
-				"This property relates an entity to its time span. Equivalent to the CRM property P4 has time span."
 			);
 
 			createObjPropertyWithDomainRangeAndDescription(
@@ -661,7 +711,7 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.has_created.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Creation.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Conceptual_Object.toString(),
-				"This property relates an actor to a creation they have created. Equivalent to the CRM property P94 has created."
+				"This property relates a creation activity of an actor to a conceptual object. Equivalent to the CRM property P94 has created."
 			);
 
 			createObjPropertyWithDomainRangeAndDescription(
@@ -677,45 +727,65 @@ public class OWLOntologyCreator {
 				Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString(),
 				"This property relates an entity to the entities it is composed of. Equivalent to the CRM property P106 is composed of."
 			);
+			
+			
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.took_place_at.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Period.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Place.toString(),
+					"This property describes the spatial location of an instance of Period. Equivalent to CRM P7_took_place_at."
+			);
+			
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.has_type,
+					Vocabulary.narra + Vocabulary.narraNames.Entity,
+					Vocabulary.narra + Vocabulary.narraNames.Type,
+					"This property allows sub-typing of entities –a form of specialisation – through the use of a terminological hierarchy, or thesaurus. Equivalent to CRM P2 has type.");
+			
 
 			// CRMinf and CRMSci equivalent properties
-			// Property crminf:O8_observed
-			createObjPropertyWithDomainAndRange(
+			// Property crmsci:O8_observed
+			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.observed.toString(),
+				Vocabulary.narra + Vocabulary.narraNames.Observation.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Observable_Entity.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Observation.toString()
+				"This property associates an instance of Observation with an instance of Observable Entity that was observed. Equivalent to the CRMsci property O8 observed."
 			);
 
-			// Property crminf:O16_observed_value
-			createObjPropertyWithDomainAndRange(
+			// Property crmsci:O16_observed_value
+			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.observed_value.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Observation.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Proposition_Set.toString()
+				Vocabulary.narra + Vocabulary.narraNames.Proposition_Set.toString(),
+				"This property associates a value assigned to an entity observed by Observation. Equivalent to the CRMsci property O16 observed value."
 			);
 
 			// Property crminf:J1_was_premise_for
-			createObjPropertyWithDomainAndRange(
+			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.was_premise_for.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Belief.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Inference_Making.toString()
+				Vocabulary.narra + Vocabulary.narraNames.Inference_Making.toString(),
+				"This property associates an instance of Conviction with the instance of Inference Making that used it as a premise. Equivalent to CRMinf J1 used as premise (was premise for)"
 			);
 
 			// Property crminf:J2_concluded_that
-			createObjPropertyWithDomainAndRange(
+			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.concluded_that.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Inference_Making.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Belief.toString()
+				Vocabulary.narra + Vocabulary.narraNames.Belief.toString(),
+				"Equivalent to CRMinf J2 concluded that."
 			);
 
 			// Property crminf:J4_that
-			createObjPropertyWithDomainAndRange(
+			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.that.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Belief.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Proposition_Set.toString()
+				Vocabulary.narra + Vocabulary.narraNames.Proposition_Set.toString(),
+				"This property associates an instance of Proposition Set with the instance of Belief that holds an opinion about it. Equivalent to CRMinf J4_that."
 			);	
 			
 
-			// CRMgeo equivalent properties
+			// CRMgeo and geoSPARQL equivalent properties
 			
 			// Property crmgeo:Q7_describes
 			createObjPropertyWithDomainAndRange(
@@ -724,12 +794,52 @@ public class OWLOntologyCreator {
 				Vocabulary.crmgeo + Vocabulary.crmgeoNames.SP3_Reference_Space.toString()
 			);	
 			
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.describes.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Spatial_Coordinate_Reference_System.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Reference_Space.toString(),
+					"This property associates an instance of Spatial Coordinate Reference System with the instance of Reference Space for which it can be used to describe locations. Equivalent to the CRMgeo property Q7 describes."
+			);
+			
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.is_expressed_in_terms_of.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Space_Primitive.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Spatial_Coordinate_Reference_System.toString(),
+					"This property defines the coordinate reference system in terms of which a Space Primitive is formulated. Equivalent to the CRMgeo Q9 is expressed in terms of."
+			);
+			
 			// Property crmgeo:Q5_defined_in
 			createObjPropertyWithDomainAndRange(
 				Vocabulary.crmgeo + Vocabulary.crmgeoNames.Q5_defined_in.toString(),
 				Vocabulary.ecrm + Vocabulary.ecrmNames.E53_Place.toString(),
 				Vocabulary.crmgeo + Vocabulary.crmgeoNames.SP3_Reference_Space.toString()
 			);	
+			
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.defined_in.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Place.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Reference_Space.toString(),
+					"This property associates an instance of Place with the instance of Reference Space it is defined in. Equivalent to the CRMgeo property Q5 defined in."
+			);
+			
+
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.hasGeometry.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Feature.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Geometry.toString(),
+					"This property links a spatial feature to its spatial representation. Equivalent to the GeoSPARQL property hasGeometry."
+			);
+			
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.hasDefaultGeometry.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Feature.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Geometry.toString(),
+					"The property links a spatial feature to its primary default geometry used for calculations. Equivalent to the GeoSPARQL property hasDefaultGeometry."
+			);
+			
+			
+			
+
 		
 
 			// //////////////////////////////////////////////////////////
@@ -737,45 +847,74 @@ public class OWLOntologyCreator {
 			// //////////////////////////////////////////////////////////
 
 			// Property hasDescription
-			createDataPropertyWithDomainAndRange(
+			createDataPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.hasDescription.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
-				XSDVocabulary.STRING.toString()
+				XSDVocabulary.STRING.toString(),
+				"This property link an event to a textual description (a string). Equivalent to the NOnt property hasDescription."
 			);
 			
 			// Property geo:asWKT
-			createDataPropertyWithDomainAndRange(
+			createDataPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.asWKT.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Geometry.toString(),
-				"http://www.opengis.net/ont/geosparql#wktLiteral"
+				"http://www.opengis.net/ont/geosparql#wktLiteral",
+				"The property is defined to link a Geometry with its WKT serialization. Equivalent to GeoSPARQL property asWKT."
 			);
 			
+
+			// Property geo:hasSerialization
+			createDataPropertyWithDomainRangeAndDescription(
+				Vocabulary.narra + Vocabulary.narraNames.hasSerialization.toString(),
+				Vocabulary.narra + Vocabulary.narraNames.Geometry.toString(),
+				"http://www.opengis.net/ont/geosparql#wktLiteral",
+				"This property link a Geometry object with its text-based serialization. Equivalent to GeoSPARQL property hasSerialization."
+			);
 			
 			createDataPropertySuperproperty(
 				Vocabulary.narra + Vocabulary.narraNames.asWKT.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.hasSerialization.toString()
 			);
+			
+			createDataPropertyWithDomainRangeAndDescription(Vocabulary.narra + Vocabulary.narraNames.inXSDDate,
+					Vocabulary.narra + Vocabulary.narraNames.Instant, XSDVocabulary.DATE.toString(), 
+					"Position of an instant, expressed using xsd:dateTime. Equivalent to OWL Time property inXSDDate."
+					);
+			
+			
+			////////////////// OWL TIME properties ///////////////////////			
+			
 			// Property time:before
-			createObjPropertyWithDomainAndRange(
+			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.before.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Instant.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Instant.toString()
+				Vocabulary.narra + Vocabulary.narraNames.Instant.toString(),
+				"The subject is a temporal entity that occurs before the object. If a temporal entity T1 is before another temporal entity T2, then the end of T1 is before the beginning of T2. Thus, before can be considered to be basic to instants and derived for intervals. Equivalent to the OWL Time property before."
 			);
 
 			// Property time:after
-			createObjPropertyWithDomainAndRange(
+			createObjPropertyWithDomainRangeAndDescription(
 				Vocabulary.narra + Vocabulary.narraNames.after.toString(),
 				Vocabulary.narra + Vocabulary.narraNames.Instant.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Instant.toString()
+				Vocabulary.narra + Vocabulary.narraNames.Instant.toString(),
+				"The subject is a temporal entity that occurs after the object. If a temporal entity T1 is after another temporal entity T2, then the beginning of T1 is after the end of T2. Equivalent to the OWL Time property after."
+			);
+			
+			// Property hasTime
+			createObjPropertyWithDomainRangeAndDescription(
+					Vocabulary.narra + Vocabulary.narraNames.hasTime.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Event.toString(),
+					Vocabulary.narra + Vocabulary.narraNames.Instant.toString(),
+					"This propoerty supports the association of a temporal entity (instant or interval) to an event. Equivalent to the OWL Time property hasTime."
 			);
 
 
 			// Property cnt:chars
-			createDataPropertyWithDomainAndRange(
-				Vocabulary.narra + Vocabulary.narraNames.chars.toString(),
-				Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString(),
-				XSDVocabulary.STRING.toString()
-			);
+			//createDataPropertyWithDomainAndRange(
+			//	Vocabulary.narra + Vocabulary.narraNames.chars.toString(),
+			//	Vocabulary.narra + Vocabulary.narraNames.ContentAsText.toString(),
+			//	XSDVocabulary.STRING.toString()
+			//);
 
 			
 		
@@ -784,7 +923,8 @@ public class OWLOntologyCreator {
 			// ////////////////////////////////////////////////////////////////
 			// Declaration of equivalence axioms between narra classes and reference ontologies classes
 			// /////////////////////////////////////////////////////////////// 
-
+			
+			
 			// Equivalence axioms between CIDOC CRM classes and narra classes
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E1_CRM_Entity.toString(), Vocabulary.narra + Vocabulary.narraNames.Entity.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E41_Appellation.toString(), Vocabulary.narra + Vocabulary.narraNames.Appellation.toString());
@@ -798,19 +938,16 @@ public class OWLOntologyCreator {
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E77_Persistent_Item.toString(), Vocabulary.narra + Vocabulary.narraNames.Persistent_Item.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E94_Space_Primitive.toString(),Vocabulary.narra + Vocabulary.narraNames.Space_Primitive.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E36_Visual_Item.toString(),Vocabulary.narra + Vocabulary.narraNames.Visual_Item.toString());
-			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E52_Time_Span.toString(),Vocabulary.narra + Vocabulary.narraNames.Time_Span.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E21_Person.toString(),Vocabulary.narra + Vocabulary.narraNames.Person.toString());
-			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E67_Birth.toString(),Vocabulary.narra + Vocabulary.narraNames.Birth.toString());
-			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E19_Physical_Object.toString(),Vocabulary.narra + Vocabulary.narraNames.Physical_Object.toString());
+			//addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E19_Physical_Object.toString(),Vocabulary.narra + Vocabulary.narraNames.Physical_Object.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E89_Propositional_Object.toString(),Vocabulary.narra + Vocabulary.narraNames.Propositional_Object.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E65_Creation.toString(),Vocabulary.narra + Vocabulary.narraNames.Creation.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E28_Conceptual_Object.toString(),Vocabulary.narra + Vocabulary.narraNames.Conceptual_Object.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E42_Identifier.toString(),Vocabulary.narra + Vocabulary.narraNames.Identifier.toString());
 			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E90_Symbolic_Object.toString(),Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object.toString());
-			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E67_Birth.toString(), Vocabulary.narra + Vocabulary.narraNames.Birth.toString());
-			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E69_Death.toString(), Vocabulary.narra + Vocabulary.narraNames.Death.toString());
-			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E85_Joining.toString(), Vocabulary.narra + Vocabulary.narraNames.Joining.toString());
-			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.E86_Leaving.toString(), Vocabulary.narra + Vocabulary.narraNames.Leaving.toString());
+			addEquivalentClassAxiom(Vocabulary.narra + Vocabulary.narraNames.Spacetime_Volume, Vocabulary.ecrm + Vocabulary.crmNames.E92_Spacetime_Volume);
+			addEquivalentClassAxiom(Vocabulary.narra + Vocabulary.narraNames.Period, Vocabulary.ecrm + Vocabulary.ecrmNames.E4_Period);
+			addEquivalentClassAxiom(Vocabulary.ecrm + Vocabulary.crmNames.E55_Type, Vocabulary.narra + Vocabulary.narraNames.Type);
 
 			// Equivalence axioms between CRMinf and CRMsci classes and narra classes
 			addEquivalentClassAxiom(Vocabulary.crmsci + Vocabulary.crmsciNames.S15_Observable_Entity.toString(), Vocabulary.narra + Vocabulary.narraNames.Observable_Entity.toString());
@@ -818,28 +955,28 @@ public class OWLOntologyCreator {
 			addEquivalentClassAxiom(Vocabulary.crminf + Vocabulary.crminfNames.I2_Belief.toString(), Vocabulary.narra + Vocabulary.narraNames.Belief.toString());
 			addEquivalentClassAxiom(Vocabulary.crminf + Vocabulary.crminfNames.I5_Inference_Making.toString(), Vocabulary.narra + Vocabulary.narraNames.Inference_Making.toString());
 			addEquivalentClassAxiom(Vocabulary.crminf + Vocabulary.crminfNames.I4_Proposition_Set.toString(), Vocabulary.narra + Vocabulary.narraNames.Proposition_Set.toString());
-			
-			// Equivalence axioms between EFRBRoo classes and narra classes
-			addEquivalentClassAxiom(Vocabulary.efrbroo + Vocabulary.efrbrooNames.F1_Work.toString(), Vocabulary.narra + Vocabulary.narraNames.Work.toString());
+			addEquivalentClassAxiom(Vocabulary.crmsciHdt + Vocabulary.crmsciNames.S15_Observable_Entity, Vocabulary.narra + Vocabulary.narraNames.Observable_Entity);
+			addEquivalentClassAxiom(Vocabulary.crminfHdt + Vocabulary.crminfNames.I4_Proposition_Set, Vocabulary.narra + Vocabulary.narraNames.Proposition_Set);			
 
-			// Equivalence axioms between CRMgeo classes and narra classes
+			// Equivalence axioms between CRMgeo/geoSPARQL classes and narra classes
 			addEquivalentClassAxiom(Vocabulary.crmgeo + Vocabulary.crmgeoNames.SP2_Phenomenal_Place.toString(), Vocabulary.narra + Vocabulary.narraNames.Phenomenal_Place.toString());
 			addEquivalentClassAxiom(Vocabulary.crmgeo + Vocabulary.crmgeoNames.SP4_Spatial_Coordinate_Reference_System.toString(), Vocabulary.narra + Vocabulary.narraNames.Spatial_Coordinate_Reference_System.toString());
 			addEquivalentClassAxiom(Vocabulary.crmgeo + Vocabulary.crmgeoNames.SP5_Geometric_Place_Expression.toString(), Vocabulary.narra + Vocabulary.narraNames.Geometric_Place_Expression.toString());
 			addEquivalentClassAxiom(Vocabulary.crmgeo + Vocabulary.crmgeoNames.SP3_Reference_Space.toString(), Vocabulary.narra + Vocabulary.narraNames.Reference_Space.toString());
-
+			addEquivalentClassAxiom(Vocabulary.geo + Vocabulary.geoNames.Feature.toString(), Vocabulary.narra + Vocabulary.narraNames.Feature.toString());
+			addEquivalentClassAxiom(Vocabulary.geo + Vocabulary.geoNames.Geometry.toString(), Vocabulary.narra + Vocabulary.narraNames.Geometry.toString());
+			addEquivalentClassAxiom(Vocabulary.narra + Vocabulary.narraNames.Geometry, Vocabulary.geo + Vocabulary.geoNames.Geometry);
+			
 			// Equivalence axioms between Time Ontology in OWL classes and narra classes
 			addEquivalentClassAxiom(Vocabulary.time + Vocabulary.timeNames.Instant.toString(), Vocabulary.narra + Vocabulary.narraNames.Instant.toString());
-
-			// ////////////////////////////////////////////////////////////////
-			// Declaration of equivalence axioms between narra classes and reference ontologies classes
-			// /////////////////////////////////////////////////////////////// 
+			
+			// Equivalence axioms between lrmoo classes and narra classes
+			addEquivalentClassAxiom(Vocabulary.narra + Vocabulary.narraNames.Work, Vocabulary.efrbroo + Vocabulary.efrbrooNames.F1_Work);
 
 			// CRM Object Properties
 			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P1_is_identified_by.toString(), Vocabulary.narra + Vocabulary.narraNames.is_identified_by.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P14_carried_out_by.toString(), Vocabulary.narra + Vocabulary.narraNames.carried_out_by.toString());
-			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P3_has_note.toString(), Vocabulary.narra + Vocabulary.narraNames.has_note.toString());
-			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P4_has_time_span.toString(), Vocabulary.narra + Vocabulary.narraNames.has_time_span.toString());
+			addEquivalentDataPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P3_has_note.toString(), Vocabulary.narra + Vocabulary.narraNames.has_note.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P12_occurred_in_the_presence_of.toString(), Vocabulary.narra + Vocabulary.narraNames.occurred_in_the_presence_of.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P67_refers_to.toString(), Vocabulary.narra + Vocabulary.narraNames.refers_to.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P94_has_created.toString(), Vocabulary.narra + Vocabulary.narraNames.has_created.toString());
@@ -848,14 +985,16 @@ public class OWLOntologyCreator {
 			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P7_took_place_at.toString(), Vocabulary.narra + Vocabulary.narraNames.took_place_at.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P9_consists_of.toString(), Vocabulary.narra + Vocabulary.narraNames.consists_of.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.ecrmNames.P129_is_about.toString(), Vocabulary.narra + Vocabulary.narraNames.is_about.toString());
+			addEquivalentObjectPropertyAxiom(Vocabulary.ecrm + Vocabulary.crmNames.P2_has_type, Vocabulary.narra + Vocabulary.narraNames.has_type);
 			
 			// CRMinf and CRMsci Object Properties
-			addEquivalentObjectPropertyAxiom(Vocabulary.crminf + Vocabulary.crmsciNames.O8_observed.toString(), Vocabulary.narra + Vocabulary.narraNames.observed.toString());
-			addEquivalentObjectPropertyAxiom(Vocabulary.crminf + Vocabulary.crmsciNames.O16_observed_value.toString(), Vocabulary.narra + Vocabulary.narraNames.observed_value.toString());
+			addEquivalentObjectPropertyAxiom(Vocabulary.crmsci + Vocabulary.crmsciNames.O8_observed.toString(), Vocabulary.narra + Vocabulary.narraNames.observed.toString());
+			addEquivalentObjectPropertyAxiom(Vocabulary.crmsci + Vocabulary.crmsciNames.O16_observed_value.toString(), Vocabulary.narra + Vocabulary.narraNames.observed_value.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.crminf + Vocabulary.crminfNames.J1_was_premise_for.toString(), Vocabulary.narra + Vocabulary.narraNames.was_premise_for.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.crminf + Vocabulary.crminfNames.J2_concluded_that.toString(), Vocabulary.narra + Vocabulary.narraNames.concluded_that.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.crminf + Vocabulary.crminfNames.J4_that.toString(), Vocabulary.narra + Vocabulary.narraNames.that.toString());
 
+			
 			// CRMgeo Object Properties
 			addEquivalentObjectPropertyAxiom(Vocabulary.crmgeo + Vocabulary.crmgeoNames.Q7_describes.toString(), Vocabulary.narra + Vocabulary.narraNames.describes.toString());
 			addEquivalentObjectPropertyAxiom(Vocabulary.crmgeo + Vocabulary.crmgeoNames.Q5_defined_in.toString(), Vocabulary.narra + Vocabulary.narraNames.defined_in.toString());
@@ -869,12 +1008,15 @@ public class OWLOntologyCreator {
 			addEquivalentDataPropertyAxiom(Vocabulary.geo + Vocabulary.geoNames.hasSerialization.toString(), Vocabulary.narra + Vocabulary.narraNames.hasSerialization.toString());
 
 			// Time Ontology in OWL Object Properties
-			addEquivalentDataPropertyAxiom(Vocabulary.time + Vocabulary.timeNames.before.toString(), Vocabulary.narra + Vocabulary.narraNames.before.toString());
-			addEquivalentDataPropertyAxiom(Vocabulary.time + Vocabulary.timeNames.after.toString(), Vocabulary.narra + Vocabulary.narraNames.after.toString());
+			addEquivalentObjectPropertyAxiom(Vocabulary.time + Vocabulary.timeNames.before.toString(), Vocabulary.narra + Vocabulary.narraNames.before.toString());
+			addEquivalentObjectPropertyAxiom(Vocabulary.time + Vocabulary.timeNames.after.toString(), Vocabulary.narra + Vocabulary.narraNames.after.toString());
+			addEquivalentObjectPropertyAxiom(Vocabulary.time + Vocabulary.timeNames.hasTime.toString(), Vocabulary.narra + Vocabulary.narraNames.hasTime.toString());
 			addEquivalentDataPropertyAxiom(Vocabulary.time + Vocabulary.timeNames.inXSDDate.toString(), Vocabulary.narra + Vocabulary.narraNames.inXSDDate.toString());
 
-			// CNT Data Properties
-			addEquivalentDataPropertyAxiom(Vocabulary.cnt + Vocabulary.cntNames.chars.toString(), Vocabulary.narra + Vocabulary.narraNames.chars.toString());
+
+
+			
+			// NarratiaDescriptions.applyTo(model);
 
 			
 			
@@ -1083,4 +1225,3 @@ public class OWLOntologyCreator {
 		manager.addAxiom(model, equivalenceAxiom);
 	}//end method
 }
-

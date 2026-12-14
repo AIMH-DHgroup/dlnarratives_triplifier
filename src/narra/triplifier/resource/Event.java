@@ -18,6 +18,16 @@ public class Event {
 	
 	private String id3DModel;
 	private String annotation3DModel;
+	private String modelEntityId = "";
+	private ArrayList<DigitalObject> digitalObjectDetails = new ArrayList<DigitalObject>();
+	private ArrayList<DigitalObject> mediaObjects = new ArrayList<DigitalObject>();
+
+	public String getModelEntityId() { return modelEntityId; }
+	public void setModelEntityId(String id) { this.modelEntityId = id == null ? "" : id.trim(); }
+	public ArrayList<DigitalObject> getDigitalObjectDetails() { return digitalObjectDetails; }
+	public void setDigitalObjectDetails(ArrayList<DigitalObject> objects) { this.digitalObjectDetails = objects; }
+	public ArrayList<DigitalObject> getMediaObjects() { return mediaObjects; }
+	public void setMediaObjects(ArrayList<DigitalObject> objects) { this.mediaObjects = objects; }
 
 
 	private ArrayList<Proposition> propList = new ArrayList<Proposition>();

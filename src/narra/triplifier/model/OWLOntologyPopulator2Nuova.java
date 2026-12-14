@@ -728,15 +728,15 @@ public class OWLOntologyPopulator2Nuova {
 									
 									if (textFragment != null) {
 										addDataPropertyAssertion(model, textFragmentURI, Vocabulary.cnt+Vocabulary.cntNames.chars.toString(), textFragment, 
-												new String[]{Vocabulary.efrbroo + Vocabulary.efrbrooNames.F23_Expression_Fragment, XSDVocabulary.STRING.getIRI().toString()});
+												new String[]{Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object, XSDVocabulary.STRING.getIRI().toString()});
 										log.debug(sourceURI + "/text/" + fragmentID);
 
 										addObjectPropertyAssertion(model, textFragmentURI, RDF.TYPE.toString(), Vocabulary.cnt+Vocabulary.cntNames.ContentAsText.toString(), 
-												new String[]{Vocabulary.efrbroo + Vocabulary.efrbrooNames.F23_Expression_Fragment, null});
+												new String[]{Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object, null});
 										addObjectPropertyAssertion(model, textFragmentURI, RDF.TYPE.toString(), DCTypeText,
-												new String[]{Vocabulary.efrbroo + Vocabulary.efrbrooNames.F23_Expression_Fragment, null});
+												new String[]{Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object, null});
 										addDataPropertyAssertion(model, textFragmentURI, DC.FORMAT.toString(), "text/plain",
-												new String[]{Vocabulary.efrbroo + Vocabulary.efrbrooNames.F23_Expression_Fragment, XSDVocabulary.STRING.getIRI().toString()});										
+												new String[]{Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object, XSDVocabulary.STRING.getIRI().toString()});
 										addObjectPropertyAssertion(model, sourceURI, Vocabulary.ecrm+Vocabulary.ecrmNames.P106_is_composed_of.toString(), textFragmentURI, new String[]{null, null});
 										
 										// If source is secondary...
@@ -761,7 +761,7 @@ public class OWLOntologyPopulator2Nuova {
 										String referenceFragmentURI = sourceURI + "/reference-fragment/" + fragmentID;
 										log.debug(sourceURI + "/reference-fragment/" + fragmentID);
 										addObjectPropertyAssertion(model, referenceFragmentURI, RDF.TYPE.toString(), Vocabulary.cnt+Vocabulary.cntNames.ContentAsText.toString(), 
-												new String[]{Vocabulary.efrbroo + Vocabulary.efrbrooNames.F23_Expression_Fragment, null});
+												new String[]{Vocabulary.narra + Vocabulary.narraNames.Symbolic_Object, null});
 										addObjectPropertyAssertion(model, referenceFragmentURI, RDF.TYPE.toString(), DCTypeText, new String[]{null, null});
 										addDataPropertyAssertion(model, referenceFragmentURI, DC.FORMAT.toString(), "text/plain", new String[]{null, XSDVocabulary.STRING.getIRI().toString()});
 										if (textFragment != null) {

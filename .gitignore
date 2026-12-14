@@ -13,22 +13,16 @@ lib_old/
 *.log
 
 # ======================
-# Configuration & data files
-# (ignore if they are generated or environment-specific)
-# ======================
-*.json
-*.properties
-
-# ======================
 # OWL / ontology outputs
 # ======================
 Target_owl/
 OWL/
 
-# ======================
-# Generated JSON directories
-# ======================
-json/
-5json/
-454json/
-454json2/
+# macOS metadata
+.DS_Store
+
+# Local VS Code launch configuration
+.vscode/launch.json
+
+#other documents
+.classpath

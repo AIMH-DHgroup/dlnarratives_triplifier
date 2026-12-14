@@ -5,6 +5,10 @@ import java.util.ArrayList;
 public class Proposition {
 	
 	private String resourceID = null;
+	private String resourceType = null;
+
+	public String getResourceType() { return resourceType; }
+	public void setResourceType(String resourceType) { this.resourceType = Entity.normalizeType(resourceType); }
 	private String notes = null;
 	private Fragment secondarySourceFragment = null;
 	private ArrayList<Reference> referenceList = new ArrayList<Reference>();
