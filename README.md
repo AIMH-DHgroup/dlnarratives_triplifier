@@ -1,4 +1,4 @@
-# Narratia — triplificatore JSON → RDF/OWL
+# Nont — triplificatore JSON → RDF/OWL
 
 Applicazione Java che converte narrazioni JSON in un'ontologia popolata secondo
 il modello Narratia, allineato alla Narrative Ontology, a CIDOC CRM e a HDT.
