@@ -434,24 +434,54 @@ public class OWLOntologyPopulator {
 					String timeSpan = Vocabulary.base + "time/" + startDate + "-" + endDate;
 					String timeSpanType = Vocabulary.narra + Vocabulary.narraNames.Time_Span;
 					String instantType = Vocabulary.narra + Vocabulary.narraNames.Instant;
+					String startInstantURI = eventURI + "/Time/startdate";
+					String endInstantURI = eventURI + "/Time/endDate";
+					String startTimePropositionURI = eventURI + "/proposition/Time/startdate";
+					String endTimePropositionURI = eventURI + "/proposition/Time/endDate";
 					
 					// Create beginning/end instants for time span, and add relations between time instants and date literals
-					addDataPropertyAssertion(model, Vocabulary.base + "time/" + startDate, Vocabulary.narra + Vocabulary.narraNames.inXSDDate.toString(), 
+					addDataPropertyAssertion(model, startInstantURI, Vocabulary.narra + Vocabulary.narraNames.inXSDDate.toString(),
 					startDate, new String[]{instantType, XSDVocabulary.DATE.getIRI().toString()});
-					addDataPropertyAssertion(model, Vocabulary.base + "time/" + endDate, Vocabulary.narra + Vocabulary.narraNames.inXSDDate.toString(), 
+					addDataPropertyAssertion(model, endInstantURI, Vocabulary.narra + Vocabulary.narraNames.inXSDDate.toString(),
 					endDate, new String[]{instantType, XSDVocabulary.DATE.getIRI().toString()});
-	
+
 					// Add relations between time span and its beginning/end instants
 					addObjectPropertyAssertion(model, timeSpan, Vocabulary.narra + Vocabulary.narraNames.timeSpanStartedBy.toString(), 
-					Vocabulary.base + "time/" + startDate, new String[]{timeSpanType, instantType});
+					startInstantURI, new String[]{timeSpanType, instantType});
 					addObjectPropertyAssertion(model, timeSpan, Vocabulary.narra + Vocabulary.narraNames.timeSpanFinishedBy.toString(), 
-					Vocabulary.base + "time/" + endDate, new String[]{timeSpanType, instantType});
+					endInstantURI, new String[]{timeSpanType, instantType});
 					
-				
+					// Represent the event's start time as a proposition
+					addObjectPropertyAssertion(model, startTimePropositionURI,
+							Vocabulary.narra + Vocabulary.narraNames.propSubject.toString(), eventURI,
+							new String[]{Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(), eventTypeURI});
+					addObjectPropertyAssertion(model, startTimePropositionURI,
+							Vocabulary.narra + Vocabulary.narraNames.propPredicate.toString(),
+							Vocabulary.narra + Vocabulary.narraNames.hasTime.toString(),
+							new String[]{Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(), null});
+					addObjectPropertyAssertion(model, startTimePropositionURI,
+							Vocabulary.narra + Vocabulary.narraNames.propObject.toString(), startInstantURI,
+							new String[]{Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(), instantType});
+
+					// Represent the event's end time as a proposition
+					addObjectPropertyAssertion(model, endTimePropositionURI,
+							Vocabulary.narra + Vocabulary.narraNames.propSubject.toString(), eventURI,
+							new String[]{Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(), eventTypeURI});
+					addObjectPropertyAssertion(model, endTimePropositionURI,
+							Vocabulary.narra + Vocabulary.narraNames.propPredicate.toString(),
+							Vocabulary.narra + Vocabulary.narraNames.hasTime.toString(),
+							new String[]{Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(), null});
+					addObjectPropertyAssertion(model, endTimePropositionURI,
+							Vocabulary.narra + Vocabulary.narraNames.propObject.toString(), endInstantURI,
+							new String[]{Vocabulary.narra + Vocabulary.narraNames.Proposition.toString(), instantType});
+
+					// Add relations start before end
+					addObjectPropertyAssertion(model, startInstantURI, Vocabulary.narra + Vocabulary.narraNames.before.toString(),
+							endInstantURI, new String[]{null, null});
 				
 					// Add relations between event and time span
-					addObjectPropertyAssertion(model, eventURI, Vocabulary.narra + Vocabulary.narraNames.has_time_span.toString(), 
-							timeSpan, new String[]{eventTypeURI, timeSpanType});
+					//addObjectPropertyAssertion(model, eventURI, Vocabulary.narra + Vocabulary.narraNames.has_time_span.toString(),
+					//		timeSpan, new String[]{eventTypeURI, timeSpanType});
 				
 				}
 
