@@ -262,7 +262,6 @@ public class JsonToJava {
 						place.setName(resourceName);
 						place.setDescription(resourceDesc);
 						place.setURI(Vocabulary.base + "resource/" + k.getKey());
-						//place.setURI("http://www.wikidata.org/entity/" + k.getKey());
 						wikiResources.put(resourceID, place);
 						p.setResourceID(resourceID);
 					}
@@ -368,7 +367,7 @@ public class JsonToJava {
 			place.setID(idWikiCountry);
 			place.setName(country.get("name").getAsString());
 			place.setDescription(country.get("description").getAsString());
-			place.setURI(Vocabulary.base + "resource/"+idWikiCountry );
+			place.setURI(Vocabulary.base + "resource/" + idWikiCountry);
 			wikiResources.put(idWikiCountry, place);
 			
 
@@ -396,6 +395,11 @@ public class JsonToJava {
 
 	private static void readEntityMetadata(JsonObject source, Entity entity, JsonObject catalogue, Logger log) {
 		// Replace lists when an entity is reused by multiple propositions; do not accumulate duplicates.
+		if (entity instanceof Place) {
+			Place place = (Place) entity;
+			place.setCoordinatesPoint(optionalString(source, "coordinatesPoint"));
+			place.setCoordinatesPolygon(optionalString(source, "coordinatesPolygon"));
+		}
 		entity.setWikidataTypeIds(readWikidataTypeIds(source.get("type"), log, entity.getURI()));
 		entity.setPartsOfSite(readWikidataReferences(source.get("partsOfSite"), true, catalogue, log, "partsOfSite"));
 		entity.setInscriptionTexts(readInscriptionTexts(source.get("inscriptionText"), log));

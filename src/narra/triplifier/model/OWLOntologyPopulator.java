@@ -680,7 +680,19 @@ public class OWLOntologyPopulator {
 									new String[]{Vocabulary.narra + Vocabulary.narraNames.Proposition, null});
 							addObjectPropertyAssertion(model, propositionURI, Vocabulary.narra+Vocabulary.narraNames.propObject.toString(), place.getURI(), 
 									new String[]{Vocabulary.narra + Vocabulary.narraNames.Proposition, Vocabulary.narra + Vocabulary.narraNames.Place});
-						
+
+							String pointWKT = place.getCoordinatesPoint();
+							String polygonWKT = place.getCoordinatesPolygon();
+							boolean hasPoint = pointWKT != null && !pointWKT.trim().isEmpty();
+							boolean hasPolygon = polygonWKT != null && !polygonWKT.trim().isEmpty();
+							String geometryBaseURI = Vocabulary.base + "geometry/" + place.getID();
+
+							if (hasPoint) {
+								addPlaceGeometry(model, place.getURI(), geometryBaseURI + "/point", pointWKT, !hasPolygon);
+							}
+							if (hasPolygon) {
+								addPlaceGeometry(model, place.getURI(), geometryBaseURI + "/polygon", polygonWKT, true);
+							}
 						
 						
 							addObjectPropertyAssertion(model, eventURI, Vocabulary.narra+Vocabulary.narraNames.hasEntity.toString(), place.getURI(), new String[]{null, null});
@@ -715,8 +727,13 @@ public class OWLOntologyPopulator {
 						}
 
 						
-						// add samAs wikidata foreach entity
-						addObjectPropertyAssertion(model, wikiResource.getURI(), OWL.SAMEAS.toString() , "http://www.wikidata.org/entity/"+ wikiResource.getURI().substring(wikiResource.getURI().lastIndexOf("/") + 1)  , new String[]{null, null});
+						// add sameAs wikidata foreach entity
+						String wikidataURI = "http://www.wikidata.org/entity/"
+								+ wikiResource.getURI().substring(wikiResource.getURI().lastIndexOf("/") + 1);
+						if (!wikiResource.getURI().equals(wikidataURI)) {
+							addObjectPropertyAssertion(model, wikiResource.getURI(), OWL.SAMEAS.toString(),
+									wikidataURI, new String[]{null, null});
+						}
 						
 						ArrayList<Reference> referenceList = proposition.getReferenceList();
 
@@ -869,7 +886,12 @@ public class OWLOntologyPopulator {
 						// Vocabulary.narra+Vocabulary.narraNames.isAboutCountry.toString()
 						
 						//add sameAs wikidata to place
-						addObjectPropertyAssertion(model, place.getURI(), OWL.SAMEAS.toString() , "http://www.wikidata.org/entity/"+ place.getURI().substring(place.getURI().lastIndexOf("/") + 1)  , new String[]{null, null});
+						String wikidataURI = "http://www.wikidata.org/entity/"
+								+ place.getURI().substring(place.getURI().lastIndexOf("/") + 1);
+						if (!place.getURI().equals(wikidataURI)) {
+							addObjectPropertyAssertion(model, place.getURI(), OWL.SAMEAS.toString(),
+									wikidataURI, new String[]{null, null});
+						}
 						
 						
 						//System.out.println("Creata entità per la nazione della VC e collegata all'IRI della narrazione");
@@ -1020,6 +1042,35 @@ public class OWLOntologyPopulator {
 			log.error(getStackTrace(e));
 		}
 	}//end method
+
+	private void addPlaceGeometry(OWLOntology model, String placeURI, String geometryURI, String wkt,
+			boolean isDefaultGeometry) throws Exception {
+		String phenomenalPlaceType = Vocabulary.narra + Vocabulary.narraNames.Phenomenal_Place.toString();
+		String geometryType = Vocabulary.narra + Vocabulary.narraNames.Geometric_Place_Expression.toString();
+		String crsURI = "http://www.opengis.net/def/crs/OGC/1.3/CRS84";
+		String normalizedWKT = wkt.trim();
+		String gml = WKTToGML(normalizedWKT);
+
+		addObjectPropertyAssertion(model, placeURI, Vocabulary.narra + Vocabulary.narraNames.hasGeometry.toString(),
+				geometryURI, new String[]{phenomenalPlaceType, geometryType});
+		if (isDefaultGeometry) {
+			addObjectPropertyAssertion(model, placeURI,
+					Vocabulary.narra + Vocabulary.narraNames.hasDefaultGeometry.toString(),
+					geometryURI, new String[]{phenomenalPlaceType, geometryType});
+		}
+		addObjectPropertyAssertion(model, geometryURI,
+				Vocabulary.narra + Vocabulary.narraNames.is_expressed_in_terms_of.toString(), crsURI,
+				new String[]{geometryType, Vocabulary.narra + Vocabulary.narraNames.Spatial_Coordinate_Reference_System.toString()});
+		addDataPropertyAssertion(model, geometryURI, Vocabulary.narra + Vocabulary.narraNames.asWKT.toString(),
+				"<" + crsURI + "> " + normalizedWKT,
+				new String[]{geometryType, "http://www.opengis.net/ont/geosparql#wktLiteral"});
+		addDataPropertyAssertion(model, geometryURI, Vocabulary.narra + Vocabulary.narraNames.asGML.toString(), gml,
+				new String[]{geometryType, "http://www.opengis.net/ont/geosparql#gmlLiteral"});
+		addObjectPropertyAssertion(model, crsURI, Vocabulary.narra + Vocabulary.narraNames.describes.toString(),
+				Vocabulary.wikidata + "Q17295",
+				new String[]{Vocabulary.narra + Vocabulary.narraNames.Spatial_Coordinate_Reference_System.toString(),
+						Vocabulary.narra + Vocabulary.narraNames.Reference_Space.toString()});
+	}
 	
 	public static String getStackTrace(final Throwable throwable) {
 	     final StringWriter sw = new StringWriter();
